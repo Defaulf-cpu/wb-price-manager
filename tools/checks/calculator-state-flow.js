@@ -52,6 +52,8 @@ function createRenderer() {
   const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc });
   const w = dom.window, doc = w.document;
   windows.push(w);
+  let stream;
+  w.EventSource = class { constructor() { this.listeners = {}; stream = this; } addEventListener(c, fn) { this.listeners[c] = fn; } close() {} };
   w.HTMLCanvasElement.prototype.getContext = () => null;
   w.fetch = async (_url, options) => {
     const body = JSON.parse(options.body);
@@ -68,7 +70,11 @@ function createRenderer() {
     if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = String(value);
     el.dispatchEvent(new w.Event(event, { bubbles: true })); return el;
   };
-  return { w, doc, hub, errors, input };
+  const fire = (payload) => {
+    assert.ok(stream && stream.listeners['svc:deferred'], 'поток событий ещё не подписан на deferred');
+    stream.listeners['svc:deferred']({ data: JSON.stringify(payload) });
+  };
+  return { w, doc, hub, errors, input, fire };
 }
 
 const FILL = [
@@ -84,7 +90,7 @@ const FILL = [
 ];
 
 async function main() {
-  const { w, doc, hub, errors, input } = createRenderer();
+  const { w, doc, hub, errors, input, fire } = createRenderer();
   const open = async () => { await w.App.go('calculator'); await until(() => doc.querySelector('#calc-out') && !w.API.pending(), 'калькулятор'); };
   const fill = () => FILL.forEach(([sel, val, ev]) => input(sel, val, ev || 'input'));
   const expectFilled = () => FILL.forEach(([sel, val]) => {
@@ -195,6 +201,42 @@ async function main() {
     assert.equal(doc.querySelector('#calc-category').value, 'Женская одежда');
     // Ручной выбор 'usn6_vat5' сброшен: значение снова берётся из настроек кабинета ('usn15' — их задаёт стенд для каждого кабинета).
     assert.equal(doc.querySelector('#calc-tax').value, 'usn15');
+  });
+
+  await check('фоновая догрузка не перерисовывает калькулятор и сообщает, что значения сохранены', async () => {
+    fill();
+    const out = doc.querySelector('#calc-out');
+    const base = doc.querySelector('#calc-base');
+    base.focus();
+    fire({ type: 'done', name: 'stats', title: 'Статистика', detail: 'строк: 0' });
+    fire({ type: 'done', name: 'stats', title: 'Статистика', detail: 'строк: 0' });
+    await until(() => /введённые в калькуляторе значения сохранены/.test(doc.querySelector('#toast-root').textContent) && !w.API.pending(), 'сообщение о сохранении');
+    await sleep(60);
+    assert.equal(doc.querySelector('#calc-out'), out);
+    assert.ok(out.isConnected);
+    assert.equal(doc.activeElement, base);
+    expectFilled();
+    const saved = Array.from(doc.querySelectorAll('#toast-root .toast')).filter((t) => t.textContent === 'Данные обновились — введённые в калькуляторе значения сохранены');
+    assert.equal(saved.length, 1);
+  });
+
+  await check('после фоновой догрузки явное обновление перерисовывает раздел, значения остаются', async () => {
+    const out = doc.querySelector('#calc-out');
+    w.App.refreshCurrent();
+    await until(() => doc.querySelector('#calc-out') !== out && !w.API.pending(), 'перерисовка калькулятора');
+    expectFilled();
+  });
+
+  await check('фоновая догрузка в другом разделе перерисовывает его как раньше', async () => {
+    await w.App.go('dashboard');
+    await until(() => doc.querySelector('#view').firstElementChild && !w.API.pending(), 'панель');
+    const first = doc.querySelector('#view').firstElementChild;
+    const count = () => Array.from(doc.querySelectorAll('#toast-root .toast')).filter((t) => /введённые в калькуляторе значения сохранены/.test(t.textContent)).length;
+    const before = count();
+    fire({ type: 'done', name: 'facts', title: 'Фактические расходы', detail: 'строк: 0' });
+    await until(() => doc.querySelector('#view').firstElementChild !== first && !w.API.pending(), 'перерисовка панели');
+    assert.equal(w.S.state.view, 'dashboard');
+    assert.equal(count(), before);
   });
 
   await check('сценарии калькулятора не породили ошибок JavaScript', async () => {

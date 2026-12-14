@@ -364,10 +364,14 @@ window.App = (function () {
     return res;
   }
 
-  function refreshCurrent() {
+  function refreshCurrent(opts) {
     updateNavCounts();
     updateSyncInfo();
     setModeBadge();
+    if (opts && opts.silent && S.state.view === 'calculator') {
+      toast('Данные обновились — введённые в калькуляторе значения сохранены', 'ok', 5000);
+      return;
+    }
     go(S.state.view, { keepTab: true });
   }
 
@@ -616,7 +620,7 @@ window.App = (function () {
         toast(`${p.title}: ${p.detail || 'дозагружено'}`, 'ok', 7000);
         try {
           await S.reloadAfterDeferred(p.name);
-          refreshCurrent();
+          refreshCurrent({ silent: true });
         } catch (e) { /* данные на сервере уже обновлены */ }
       } else if (p.type === 'failed') {
         toast(`${p.title}: не догрузилось — ${p.error}`, 'err', 9000);
