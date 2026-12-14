@@ -406,7 +406,7 @@ const REQUIRED_FILES = [
   'src/renderer/js/views/pl-summary.js',
   'electron/boost-ladder.js', 'electron/workspace-analytics.js', 'electron/workspace-config.js', 'electron/price-safety.js',
   'src/renderer/js/local-drafts.js', 'src/renderer/js/econ-bootstrap.js', 'src/renderer/js/workspace-v4.js', 'src/renderer/js/workspace-forms.js',
-  'tools/checks/workspace-v4-flow.js', 'tools/checks/local-drafts-flow.js', 'tools/checks/sales-contract.js', 'tools/checks/finance-contract.js', 'tools/checks/workspace-v4-ui-flow.js', 'docs/WORKSPACE-V4.md',
+  'tools/checks/workspace-v4-flow.js', 'tools/checks/local-drafts-flow.js', 'tools/checks/sales-contract.js', 'tools/checks/finance-contract.js', 'tools/checks/workspace-v4-ui-flow.js', 'tools/checks/calculator-state-flow.js', 'docs/WORKSPACE-V4.md',
   'tools/checks/profiles-flow.js', 'tools/checks/profiles-safety.js', 'docs/ACCEPTANCE-L.md',
   'tools/checks/backup-flow.js', 'tools/checks/notify-flow.js',
   'tools/checks/backup-integration-flow.js', 'tools/checks/fixtures/backup-j-v1.json',
